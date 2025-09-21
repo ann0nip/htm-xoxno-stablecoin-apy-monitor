@@ -1,0 +1,37 @@
+{
+    "name": "apy-monitor",
+    "version": "1.0.0",
+    "description": "Continuous APY monitoring tool for HATOM and XOXNO DeFi protocols with arbitrage analysis",
+    "main": "apy-monitor.js",
+    "scripts": {
+        "start": "node apy-monitor.js",
+        "monitor": "node apy-monitor.js",
+        "debug": "node apy-monitor.js --debug",
+        "install-browsers": "npx playwright install",
+        "test": "echo \"No tests specified\" && exit 0"
+    },
+    "keywords": [
+        "defi",
+        "apy",
+        "monitoring",
+        "arbitrage",
+        "hatom",
+        "xoxno",
+        "lending",
+        "borrowing",
+        "yield-farming",
+        "cryptocurrency"
+    ],
+    "author": "",
+    "license": "MIT",
+    "engines": {
+        "node": ">=16.0.0"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/your-username/apy-monitor.git"
+    },
+    "dependencies": {
+        "playwright": "^1.55.0"
+    }
+}
