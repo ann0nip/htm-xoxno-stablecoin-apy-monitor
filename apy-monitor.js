@@ -130,7 +130,6 @@ function findBestTokenToDelegate(xoxnoData, hatomData) {
     };
 }
 
-
 function displayAPYTable(xoxnoData, hatomData) {
     const timestamp = new Date();
     const timestampStr = formatTimestamp(timestamp);
@@ -388,8 +387,6 @@ async function scrapeHatomRates(debug = false) {
     const page = await context.newPage();
 
     try {
-        console.log("🚀 Navigating to https://app.hatom.com/lend...");
-
         // Interceptar requests para debug
         if (debug) {
             page.on("console", (msg) => console.log("PAGE LOG:", msg.text()));
@@ -401,8 +398,6 @@ async function scrapeHatomRates(debug = false) {
             timeout: 60000,
         });
 
-        console.log("✅ Page loaded, waiting for dynamic content...");
-
         // Wait for multiple loading indicators
         await Promise.race([
             page.waitForSelector(".styles_TableRow__K1liQ", { timeout: 15000 }),
@@ -411,8 +406,6 @@ async function scrapeHatomRates(debug = false) {
             page.waitForSelector(".supply-markets", { timeout: 15000 }),
             page.waitForTimeout(10000), // fallback timeout
         ]);
-
-        console.log("📊 Detecting tables...");
 
         // Scroll to activate lazy loading
         await page.evaluate(() => {
@@ -424,7 +417,6 @@ async function scrapeHatomRates(debug = false) {
         await page.waitForTimeout(3000);
 
         // Try to switch to Main Pool with multiple selectors
-        console.log("🔄 Trying to switch to Main Pool...");
         const poolSwitchSelectors = [
             '[data-pool="main"]',
             ".pool-switch button",
@@ -437,7 +429,6 @@ async function scrapeHatomRates(debug = false) {
         for (const selector of poolSwitchSelectors) {
             try {
                 await page.click(selector, { timeout: 2000 });
-                console.log(`✅ Pool switched with selector: ${selector}`);
                 await page.waitForTimeout(2000);
                 poolSwitched = true;
                 break;
@@ -447,50 +438,16 @@ async function scrapeHatomRates(debug = false) {
         }
 
         if (!poolSwitched) {
-            console.log("ℹ️ Pool switch not found, continuing...");
+            // Pool switch not found, continuing
         }
 
         // Wait longer for data to load after switch
         await page.waitForTimeout(5000);
-
-        // Debug: Analyze page structure
-        console.log("🔍 Analyzing page structure...");
-        const pageInfo = await page.evaluate(() => {
-            const info = {
-                totalElements: document.querySelectorAll("*").length,
-                borrowPopupElements: document.querySelectorAll(
-                    '[data-testid*="borrowPopup"]',
-                ).length,
-                supplyPopupElements: document.querySelectorAll(
-                    '[data-testid*="supplyPopup"]',
-                ).length,
-                tableRows: document.querySelectorAll(".styles_TableRow__K1liQ").length,
-                allDataTestIds: Array.from(document.querySelectorAll("[data-testid]"))
-                    .map((el) => el.getAttribute("data-testid"))
-                    .slice(0, 20),
-                usdcMentions: Array.from(document.querySelectorAll("*")).filter(
-                    (el) => el.textContent?.includes("USDC"),
-                ).length,
-                usdtMentions: Array.from(document.querySelectorAll("*")).filter(
-                    (el) => el.textContent?.includes("USDT"),
-                ).length,
-            };
-            return info;
-        });
-
-        console.log(
-            "📋 Page information:",
-            JSON.stringify(pageInfo, null, 2),
-        );
-
-        // Extraer datos haciendo click en modales para obtener APY base real
-        console.log("📊 Extracting REAL data from modals (without boosters)...");
+        // Extract data by clicking modals to get real base APY
 
         const extractAssetData = async (asset) => {
             const assetUpper = asset.toUpperCase();
             const assetLower = asset.toLowerCase();
-
-            console.log(`🎯 Extracting data from ${assetUpper}...`);
 
             let supply = null;
             let borrow = null;
@@ -512,14 +469,12 @@ async function scrapeHatomRates(debug = false) {
                         borrow = Math.abs(
                             parseFloat(text.replace("%", "").replace("-", "")),
                         );
-                        console.log(`✅ Borrow APY for ${assetUpper}: ${borrow}%`);
                         break;
                     }
                 }
             }
 
             // 2. For supply APY: click on asset and open modal
-            console.log(`🖱️  Clicking on ${assetUpper} to open modal...`);
 
             // Search for asset button/link in supply markets with multiple strategies
             let clicked = false;
@@ -531,11 +486,9 @@ async function scrapeHatomRates(debug = false) {
                 );
                 if ((await element.count()) > 0) {
                     await element.click({ timeout: 5000, force: true });
-                    console.log(`✅ Successful click on ${assetUpper} with data-testid`);
                     clicked = true;
                 }
-            } catch (error) {
-                console.log(`⚠️  Data-testid failed: ${error.message}`);
+            } catch (_error) {
             }
 
             // Strategy 2: Search in specific supply markets
@@ -553,13 +506,11 @@ async function scrapeHatomRates(debug = false) {
 
                         if (!testId || !testId.includes("borrowPopup")) {
                             await row.click({ timeout: 5000, force: true });
-                            console.log(`✅ Successful click on ${assetUpper} supply row ${i}`);
                             clicked = true;
                             break;
                         }
                     }
-                } catch (error) {
-                    console.log(`⚠️  Supply rows failed: ${error.message}`);
+                } catch (_error) {
                 }
             }
 
@@ -577,8 +528,7 @@ async function scrapeHatomRates(debug = false) {
                         );
                         clicked = true;
                     }
-                } catch (error) {
-                    console.log(`⚠️  Wrapped text failed: ${error.message}`);
+                } catch (_error) {
                 }
             }
 
@@ -591,7 +541,6 @@ async function scrapeHatomRates(debug = false) {
                     for (let i = 0; i < count; i++) {
                         try {
                             await assetElements.nth(i).click({ timeout: 3000, force: true });
-                            console.log(`✅ Successful click on ${assetUpper} element ${i}`);
                             clicked = true;
                             break;
                         } catch {
@@ -610,7 +559,6 @@ async function scrapeHatomRates(debug = false) {
                 await page.waitForTimeout(2000);
 
                 // Extract base APY from modal
-                console.log(`🔍 Searching for base APY in ${assetUpper} modal...`);
 
                 // Search for base APY using Playwright locators
                 let modalSupplyApy = null;
@@ -633,9 +581,8 @@ async function scrapeHatomRates(debug = false) {
                     try {
                         const modal = page.locator(modalSelector).first();
                         if ((await modal.count()) > 0) {
-                            console.log(`📋 Modal found with selector: ${modalSelector}`);
 
-                            // Buscar spans con % dentro del modal
+                            // Search for spans with % inside modal
                             const spans = modal
                                 .locator("span, div, p")
                                 .filter({ hasText: "%" });
@@ -651,7 +598,7 @@ async function scrapeHatomRates(debug = false) {
                                     const match = text.match(/(\d+\.?\d*)%/);
                                     if (match) {
                                         const value = parseFloat(match[1]);
-                                        // Buscar APY en rango razonable (6.21% que mencionaste)
+                                        // Search for APY in reasonable range
                                         if (value > 3 && value < 15) {
                                             modalSupplyApy = value;
                                             console.log(
@@ -665,15 +612,13 @@ async function scrapeHatomRates(debug = false) {
 
                             if (modalSupplyApy) break;
                         }
-                    } catch (error) {
+                    } catch (_error) {
                         // Continue with next selector
-                        console.log(`⚠️  Error with selector ${modalSelector}: ${error.message}`);
                     }
                 }
 
                 // If not found in modal, search entire page for newly appeared elements
                 if (!modalSupplyApy) {
-                    console.log(`🔄 Searching for APY in newly appeared elements...`);
                     const allPercentages = await page
                         .locator("*")
                         .filter({ hasText: "%" })
@@ -703,11 +648,9 @@ async function scrapeHatomRates(debug = false) {
 
                 if (modalSupplyApy) {
                     supply = modalSupplyApy;
-                    console.log(`✅ Base Supply APY for ${assetUpper}: ${supply}%`);
                 }
 
                 // Close modal more aggressively
-                console.log(`🚪 Closing ${assetUpper} modal...`);
 
                 // Method 1: Search and click close button
                 const closeSelectors = [
@@ -727,7 +670,6 @@ async function scrapeHatomRates(debug = false) {
                             await closeBtn.click();
                             await page.waitForTimeout(1000);
                             modalClosed = true;
-                            console.log(`✅ Modal closed with selector: ${closeSelector}`);
                             break;
                         }
                     } catch {
@@ -741,7 +683,6 @@ async function scrapeHatomRates(debug = false) {
                         await page.keyboard.press("Escape");
                         await page.waitForTimeout(1000);
                         modalClosed = true;
-                        console.log(`✅ Modal closed with ESC`);
                     } catch {
                         // Continue
                     }
@@ -755,9 +696,7 @@ async function scrapeHatomRates(debug = false) {
                         await page.waitForTimeout(500);
                         await page.click("body", { position: { x: 50, y: 50 } });
                         await page.waitForTimeout(500);
-                        console.log(`✅ Modal closed by clicking outside`);
-                    } catch (error) {
-                        console.log(`⚠️  Could not close modal: ${error.message}`);
+                    } catch (_error) {
                     }
                 }
 
@@ -776,30 +715,6 @@ async function scrapeHatomRates(debug = false) {
         const usdt = await extractAssetData("USDT");
 
         const data = { usdc, usdt };
-
-        // Debug: Print table HTML
-        const rawHtml = await page.evaluate(() => ({
-            supplyTable:
-                document.querySelector('.supply-markets, [data-testid*="supplyPopup"]')
-                    ?.innerHTML || "No supply table",
-            borrowTable:
-                document.querySelector('.borrow-markets, [data-testid*="borrowPopup"]')
-                    ?.innerHTML || "No borrow table",
-        }));
-        console.log(
-            "Raw HTML (Supply):",
-            `${rawHtml.supplyTable.substring(0, 500)}...`,
-        );
-        console.log(
-            "Raw HTML (Borrow):",
-            `${rawHtml.borrowTable.substring(0, 500)}...`,
-        );
-
-        console.log(
-            "✅ Data extracted successfully:",
-            JSON.stringify(data, null, 2),
-        );
-
         // Strict validation - DEBE tener todos los datos
         if (
             !data.usdc.supply ||
@@ -834,7 +749,6 @@ async function analyzeArbitrage(hatomData, xoxnoData) {
 }
 
 async function fetchAllData() {
-    console.log("🔄 Getting data from both protocols...\n");
 
     let xoxnoData;
     try {
@@ -851,7 +765,6 @@ async function fetchAllData() {
         hatomData = await scrapeHatomMarketsLend();
     } catch (error) {
         console.error("❌ HATOM markets-lend failed:", error.message);
-        console.log("🔄 Trying alternative method...");
 
         try {
             hatomData = await scrapeHatomRates();
@@ -868,16 +781,8 @@ async function fetchAllData() {
 }
 
 async function startMonitoring() {
-    console.log("🚀 Starting continuous APY monitoring...");
-    console.log(`⏰ Check interval: ${CHECK_INTERVAL / 1000 / 60} minutes`);
-    console.log("🛑 Press Ctrl+C to stop monitoring\n");
-
-    let iteration = 0;
-
     while (isRunning.value) {
         try {
-            iteration++;
-            console.log(`\n🔄 Iteration #${iteration} - ${formatTimestamp(Date.now())}`);
 
             const data = await fetchAllData();
 
@@ -886,16 +791,13 @@ async function startMonitoring() {
                 displayAPYTable(data.xoxnoData, data.hatomData);
                 await analyzeArbitrage(data.hatomData, data.xoxnoData);
             } else {
-                console.log("⚠️ Could not get all data in this iteration");
             }
 
             if (isRunning.value) {
-                console.log(`\n⏳ Waiting ${CHECK_INTERVAL / 1000 / 60} minutes until next check...`);
                 await delay(CHECK_INTERVAL);
             }
         } catch (error) {
             console.error("❌ Error in iteration:", error.message);
-            console.log("🔄 Retrying in 5 minutes...");
             await delay(5 * 60 * 1000);
         }
     }
@@ -903,21 +805,11 @@ async function startMonitoring() {
 
 function setupGracefulShutdown() {
     process.on('SIGINT', () => {
-        console.log('\n\n🛑 Interrupt signal received. Stopping monitoring...');
         isRunning.value = false;
-
-        console.log('\n📊 FINAL SUMMARY:');
-        console.log(`Total XOXNO USDC measurements: ${apyHistory.xoxno.usdc.length}`);
-        console.log(`Total XOXNO USDT measurements: ${apyHistory.xoxno.usdt.length}`);
-        console.log(`Total HATOM USDC measurements: ${apyHistory.hatom.usdc.length}`);
-        console.log(`Total HATOM USDT measurements: ${apyHistory.hatom.usdt.length}`);
-
-        console.log('\n👋 Monitoring stopped. Goodbye!');
         process.exit(0);
     });
 
     process.on('SIGTERM', () => {
-        console.log('\n🛑 Termination signal received. Stopping monitoring...');
         isRunning.value = false;
         process.exit(0);
     });
@@ -925,6 +817,9 @@ function setupGracefulShutdown() {
 
 async function main() {
     console.log("=== Continuous DeFi Rate Monitoring: HATOM and XOXNO ===\n");
+    console.log("🚀 Starting continuous APY monitoring...");
+    console.log(`⏰ Check interval: ${CHECK_INTERVAL / 1000 / 60} minutes`);
+    console.log("🛑 Press Ctrl+C to stop monitoring\n");
 
     // Setup signal handling
     setupGracefulShutdown();
